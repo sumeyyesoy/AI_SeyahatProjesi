@@ -1,0 +1,455 @@
+var
+mainForm: TCLForm;
+dnyHrtImg: TClProImage;
+basliklbl : TClProLabel;
+metinMemo: TCLMemo;
+africaBtn,asiaBtn, europeBtn, australiaBtn, namericaBtn, samericaBtn, konumBtn, threeDayBtn, fiveDayBtn, sevenDayBtn, tenDayBtn : TclProButton;
+
+ScaledLayout : TclScaledLayout;
+SecilenKita, SecilenGun, Google_API_Key: String;
+RestObj: TclRest;
+
+void ScaledLayoutVoid;
+{
+  ScaledLayout = MainForm.AddNewScaledLayout(MainForm,'ScaledLayout');
+  ScaledLayout.Align = alClient;
+  ScaledLayout.OriginalHeight = 900;
+  ScaledLayout.OriginalWidth = 400; 
+} 
+void OnGeminiResponse;
+var
+  GelenCevap, ParsedText: String;
+{
+  try
+    metinMemo.Lines.Clear;
+    GelenCevap = RestObj.Response;
+    
+    if (GelenCevap <> '') 
+    {
+
+      if (Pos('error', GelenCevap) > 0) 
+      {
+         metinMemo.Lines.Add('HATA:');
+         metinMemo.Lines.Add(GelenCevap);
+      }
+      else
+      {
+         ParsedText = Clomosy.CLParseJSON(GelenCevap, 'candidates.0.content.parts.0.text');
+         
+         ParsedText = clGetStringReplace(ParsedText, '\n', #13#10);
+         
+
+         ParsedText = clGetStringReplace(ParsedText, '**', '');  
+         ParsedText = clGetStringReplace(ParsedText, '### ', ''); 
+         ParsedText = clGetStringReplace(ParsedText, '#### ', '');
+         
+         metinMemo.Lines.Add('--- SEYAHAT PLANINIZ HAZIR ---');
+         metinMemo.Lines.Add('');
+         
+
+         if (ParsedText <> '') 
+           metinMemo.Lines.Add(ParsedText)
+         else
+           metinMemo.Lines.Add('Cevap ayrıştırılamadı. Ham veri: ' + GelenCevap);
+      }
+    }
+    else
+    {
+      metinMemo.Lines.Add('Sunucudan boş cevap döndü.');
+    }
+  except
+    ShowMessage('Hata oluştu: ' + LastExceptionMessage);
+  }
+}
+
+void PlanOlustur;
+var
+  Url, Prompt,JSsonBody: String;
+{
+  if ((SecilenKita <> '') && (SecilenGun <> '')) 
+  {
+    metinMemo.Lines.Clear;
+    metinMemo.Lines.Add(SecilenKita + ' bölgesi için ' + SecilenGun + ' süreli plan hazırlanıyor...');
+    metinMemo.Lines.Add('Lütfen bekleyin...');
+    
+  
+    Prompt = 'Bana ' + SecilenKita + ' bölgesinde, ' + SecilenGun + ' sürecek, gün gün ayrılmış, detaylı ve Türkçe bir gezi rehberi oluştur. Maddeler halinde olsun.';
+    Prompt = clGetStringReplace(Prompt, '"', ' ');
+    Prompt = clGetStringReplace(Prompt, #13, ' ');
+    Prompt = clGetStringReplace(Prompt, #10, ' ');
+    
+    RestObj.BaseURL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + Google_API_Key;
+    RestObj.Method = rmPost;
+    RestObj.Accept = 'application/json';
+    RestObj.AddBody('{"contents": [{"parts": [{"text": "' + Prompt + '"}]}]}','application/json' );
+
+    RestObj.ExecuteAsync;
+  }
+}
+
+void ContinentClick;
+var 
+  basilanBtn: TclProButton;
+{
+  basilanBtn = TclProButton(mainForm.Clsender);
+  SecilenKita = basilanBtn.clTagStr;
+  ShowMessage('Seçilen Kıta: ' + SecilenKita);
+  PlanOlustur; 
+}
+
+void GunClick;
+var 
+  basilanBtn: TclProButton;
+{
+  basilanBtn = TclProButton(mainForm.Clsender);
+  SecilenGun = basilanBtn.clTagStr;
+  ShowMessage('Seçilen Süre: ' + SecilenGun);
+  PlanOlustur; 
+}
+
+void baslikYaz;
+{
+  basliklbl = mainForm.AddNewProLabel(ScaledLayout,'basliklbl', 'AI TABANLI GEZİ REHBERİ PLANLAMA');
+  clComponent.SetupComponent(basliklbl,
+  '{"Align" : "Top",
+  "Width":40,
+  "Height":23,
+  "TextColor":"#5f96dd",
+  "TextSize":20,
+  "TextBold":"yes",
+  "TextVerticalAlign":"center",
+  "TextHorizontalAlign":"center"}');
+
+}
+
+void SetImage;
+{
+  dnyHrtImg = mainForm.AddNewProImage(ScaledLayout,'dnyHrtImg');
+  dnyHrtImg.Align = alTop;
+  dnyHrtImg.Width = 500;
+  dnyHrtImg.Height = 250;
+  dnyHrtImg.Margins.top = 10;
+  dnyHrtImg.clProSettings.PictureSource = 'https://png.pngtree.com/png-vector/20220322/ourlarge/pngtree-multicolored-simplified-world-map-divided-to-continents-write-map-of-continents-continent-map-vector-png-image_26409724.png';
+  dnyHrtImg.SetclProSettings(dnyHrtImg.clProSettings);
+}
+
+function gunSayisiBtn (left, right: Integer; parent, name, head, tagstr): TCLProButton;
+var 
+buttonCreate :TCLProButton;
+{
+  buttonCreate = mainform.AddNewProButton(parent,name, head);
+  buttonCreate.clTagStr = tagstr;
+  buttonCreate.Height = 50;
+  buttonCreate.Width = 80;
+  buttonCreate.Margins.Left = left;
+  buttonCreate.Margins.Right = right;
+  buttonCreate.clProSettings.BackgroundColor = clAlphaColor.clHexToColor('#87aad9');
+  buttonCreate.SetClProSettings(buttonCreate.clProSettings);
+  mainForm.AddNewEvent(buttonCreate,tbeOnClick,'GunClick');
+  Result = buttonCreate;
+}
+
+
+
+function buttonCrt(left, bottom: Integer; parent,name,tagstr):TCLProButton;
+
+var 
+buttonCreate :TCLProButton;
+{
+  buttonCreate = mainform.AddNewProButton(parent,name, '');
+  buttonCreate.clProSettings.PictureSource = 'konum';
+  mainform.SetImage(buttonCreate, 'konum');
+  
+  buttonCreate.clTagStr = tagstr;
+  buttonCreate.width = 150;
+  buttonCreate.height = 150;
+  buttonCreate.Margins.Left = Left;
+  buttonCreate.Margins.Bottom = bottom;
+  mainForm.AddNewEvent(buttonCreate,tbeOnClick,'ContinentClick');
+  Result = buttonCreate;
+  
+}
+
+
+void metinYaz;
+{
+  metinMemo = mainForm.AddNewMemo(ScaledLayout,'metinMemo', 'Seyahat Etmek İstediğiniz Kıtayı ve Gün Sayısını Seçiniz.');
+  metinMemo.Align = alBottom;
+  metinMemo.height = 230;
+  metinMemo.width = 100;
+  metinMemo.WordWrap = true;
+}
+
+{
+  mainForm = TCLForm.Create(Self);
+  mainForm.SetFormColor('#82a3ce','#ffffff',clGVertical);
+  
+  mainForm.BtnGoBack.Visible = False;
+  mainForm.BtnFormMenu.Visible = False;
+  mainForm.BtnFormMenu.Visible = False;
+  mainForm.FormWaiting.Visible = False;
+
+  clRTSetProperty(MainForm,'ClientHeight',700);
+  clRTSetProperty(MainForm,'ClientWidth',400);
+  
+  ScaledLayoutVoid;
+  SecilenKita = '';
+  SecilenGun = '';
+  baslikYaz;
+  SetImage;
+  metinYaz;
+
+
+  Google_API_Key = 'API_KEY'; 
+  RestObj = TclRest.Create;
+  RestObj.OnCompleted = 'OnGeminiResponse'; 
+  
+  threeDayBtn = gunSayisiBtn(0,300, mainform, 'threeDayBtn','Üç Gün','Üç Gün');
+  fiveDayBtn = gunSayisiBtn(0,100, mainform, 'fiveDayBtn','Beş Gün','Beş Gün');
+  sevenDayBtn = gunSayisiBtn(100,0, mainform, 'sevenDayBtn','Yedi Gün','Yedi Gün');
+  tenDayBtn = gunSayisiBtn(300,0, mainform, 'tenDayBtn','On Gün','On Gün');
+  
+  asiaBtn = buttonCrt(180, 150, dnyHrtImg, 'asiaBtn','Asya');
+  africaBtn = buttonCrt(10, 50, dnyHrtImg, 'africaBtn','Afrika');
+  europeBtn = buttonCrt(40, 200, dnyHrtImg, 'europeBtn','Avrupa');
+  australiaBtn = buttonCrt(340,-100, dnyHrtImg, 'australiaBtn','Avustralya');
+  namericaBtn = buttonCrt(-320,180, dnyHrtImg, 'namericaBtn','Kuzey amerika');
+  samericaBtn = buttonCrt(-200,-30, dnyHrtImg, 'samericaBtn','Güney amerika');
+
+  mainForm.Run;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*var
+mainForm: TCLForm;
+dnyHrtImg: TClProImage;
+basliklbl : TClProLabel;
+metinMemo: TCLMemo;
+africaBtn,asiaBtn, europeBtn, australiaBtn, namericaBtn, samericaBtn, konumBtn, threeDayBtn, fiveDayBtn, sevenDayBtn, tenDayBtn : TclProButton;
+
+SecilenKita, SecilenGun, Google_API_Key: String;
+RestObj: TclRest;
+
+void OnGeminiResponse;
+var
+  GelenCevap, ParsedText: String;
+{
+  try
+    metinMemo.Lines.Clear;
+    GelenCevap = RestObj.Response;
+    
+    if (GelenCevap <> '') 
+    {
+
+      if (Pos('error', GelenCevap) > 0) 
+      {
+         metinMemo.Lines.Add('HATA:');
+         metinMemo.Lines.Add(GelenCevap);
+      }
+      else
+      {
+         ParsedText = Clomosy.CLParseJSON(GelenCevap, 'candidates.0.content.parts.0.text');
+         
+         ParsedText = clGetStringReplace(ParsedText, '\n', #13#10);
+         
+
+         ParsedText = clGetStringReplace(ParsedText, '**', '');  
+         ParsedText = clGetStringReplace(ParsedText, '### ', ''); 
+         ParsedText = clGetStringReplace(ParsedText, '#### ', '');
+         
+         metinMemo.Lines.Add('--- SEYAHAT PLANINIZ HAZIR ---');
+         metinMemo.Lines.Add('');
+         
+
+         if (ParsedText <> '') 
+           metinMemo.Lines.Add(ParsedText)
+         else
+           metinMemo.Lines.Add('Cevap ayrıştırılamadı. Ham veri: ' + GelenCevap);
+      }
+    }
+    else
+    {
+      metinMemo.Lines.Add('Sunucudan boş cevap döndü.');
+    }
+  except
+    ShowMessage('Hata oluştu: ' + LastExceptionMessage);
+  }
+}
+
+void PlanOlustur;
+var
+  Url, Prompt,JSsonBody: String;
+{
+  if ((SecilenKita <> '') && (SecilenGun <> '')) 
+  {
+    metinMemo.Lines.Clear;
+    metinMemo.Lines.Add(SecilenKita + ' bölgesi için ' + SecilenGun + ' süreli plan hazırlanıyor...');
+    metinMemo.Lines.Add('Lütfen bekleyin...');
+    
+  
+    Prompt = 'Bana ' + SecilenKita + ' bölgesinde, ' + SecilenGun + ' sürecek, gün gün ayrılmış, detaylı ve Türkçe bir gezi rehberi oluştur. Maddeler halinde olsun.';
+    Prompt = clGetStringReplace(Prompt, '"', ' ');
+    Prompt = clGetStringReplace(Prompt, #13, ' ');
+    Prompt = clGetStringReplace(Prompt, #10, ' ');
+    
+    RestObj.BaseURL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + Google_API_Key;
+    RestObj.Method = rmPost;
+    RestObj.Accept = 'application/json';
+    RestObj.AddBody('{"contents": [{"parts": [{"text": "' + Prompt + '"}]}]}','application/json' );
+
+    RestObj.ExecuteAsync;
+  }
+}
+
+void ContinentClick;
+var 
+  basilanBtn: TclProButton;
+{
+  basilanBtn = TclProButton(mainForm.Clsender);
+  SecilenKita = basilanBtn.clTagStr;
+  ShowMessage('Seçilen Kıta: ' + SecilenKita);
+  PlanOlustur; 
+}
+
+void GunClick;
+var 
+  basilanBtn: TclProButton;
+{
+  basilanBtn = TclProButton(mainForm.Clsender);
+  SecilenGun = basilanBtn.clTagStr;
+  ShowMessage('Seçilen Süre: ' + SecilenGun);
+  PlanOlustur; 
+}
+
+void baslikYaz;
+{
+  basliklbl = mainForm.AddNewProLabel(mainForm,'basliklbl', 'AI TABANLI GEZİ REHBERİ PLANLAMA');
+  clComponent.SetupComponent(basliklbl,
+  '{"Align" : "Top",
+  "Width":40,
+  "Height":23,
+  "TextColor":"#5f96dd",
+  "TextSize":20,
+  "TextBold":"yes",
+  "TextVerticalAlign":"center",
+  "TextHorizontalAlign":"center"}');
+
+}
+
+void SetImage;
+{
+  dnyHrtImg = mainForm.AddNewProImage(mainForm,'dnyHrtImg');
+  dnyHrtImg.Align = alTop;
+  dnyHrtImg.Width = 500;
+  dnyHrtImg.Height = 250;
+  dnyHrtImg.Margins.top = 10;
+  dnyHrtImg.clProSettings.PictureSource = 'https://png.pngtree.com/png-vector/20220322/ourlarge/pngtree-multicolored-simplified-world-map-divided-to-continents-write-map-of-continents-continent-map-vector-png-image_26409724.png';
+  dnyHrtImg.SetclProSettings(dnyHrtImg.clProSettings);
+}
+
+function gunSayisiBtn (left, right: Integer; parent, name, head, tagstr): TCLProButton;
+var 
+buttonCreate :TCLProButton;
+{
+  buttonCreate = mainform.AddNewProButton(parent,name, head);
+  buttonCreate.clTagStr = tagstr;
+  buttonCreate.Height = 50;
+  buttonCreate.Width = 80;
+  buttonCreate.Margins.Left = left;
+  buttonCreate.Margins.Right = right;
+  buttonCreate.clProSettings.BackgroundColor = clAlphaColor.clHexToColor('#87aad9');
+  buttonCreate.SetClProSettings(buttonCreate.clProSettings);
+  mainForm.AddNewEvent(buttonCreate,tbeOnClick,'GunClick');
+  Result = buttonCreate;
+}
+
+
+
+function buttonCrt(left, bottom: Integer; parent,name,tagstr):TCLProButton;
+
+var 
+buttonCreate :TCLProButton;
+{
+  buttonCreate = mainform.AddNewProButton(parent,name, '');
+  buttonCreate.clProSettings.PictureSource = 'konum';
+  mainform.SetImage(buttonCreate, 'konum');
+  buttonCreate.clTagStr = tagstr;
+  buttonCreate.width = 150;
+  buttonCreate.height = 150;
+  buttonCreate.Margins.Left = Left;
+  buttonCreate.Margins.Bottom = bottom;
+  mainForm.AddNewEvent(buttonCreate,tbeOnClick,'ContinentClick');
+  Result = buttonCreate;
+  
+}
+
+
+void metinYaz;
+{
+  metinMemo = mainForm.AddNewMemo(mainForm,'metinMemo', 'Seyahat Etmek İstediğiniz Kıtayı ve Gün Sayısını Seçiniz.');
+  metinMemo.Align = alBottom;
+  metinMemo.height = 230;
+  metinMemo.width = 100;
+  metinMemo.WordWrap = true;
+}
+
+{
+  mainForm = TCLForm.Create(Self);
+  mainForm.SetFormColor('#82a3ce','#ffffff',clGVertical);
+  mainForm.BtnGoBack.Visible = False;
+  mainForm.BtnFormMenu.Visible = False;
+  mainForm.BtnFormMenu.Visible = False;
+  mainForm.FormWaiting.Visible = False;
+
+  SecilenKita = '';
+  SecilenGun = '';
+  baslikYaz;
+  SetImage;
+  metinYaz;
+
+  Google_API_Key = 'API_KEY'; 
+
+
+  RestObj = TclRest.Create;
+  RestObj.OnCompleted = 'OnGeminiResponse'; 
+  
+  threeDayBtn = gunSayisiBtn(0,300, mainform, 'threeDayBtn','Üç Gün','Üç Gün');
+  fiveDayBtn = gunSayisiBtn(0,100, mainform, 'fiveDayBtn','Beş Gün','Beş Gün');
+  sevenDayBtn = gunSayisiBtn(100,0, mainform, 'sevenDayBtn','Yedi Gün','Yedi Gün');
+  tenDayBtn = gunSayisiBtn(300,0, mainform, 'tenDayBtn','On Gün','On Gün');
+  
+  asiaBtn = buttonCrt(180, 150, dnyHrtImg, 'asiaBtn','Asya');
+  africaBtn = buttonCrt(10, 50, dnyHrtImg, 'africaBtn','Afrika');
+  europeBtn = buttonCrt(40, 200, dnyHrtImg, 'europeBtn','Avrupa');
+  australiaBtn = buttonCrt(340,-100, dnyHrtImg, 'australiaBtn','Avustralya');
+  namericaBtn = buttonCrt(-320,180, dnyHrtImg, 'namericaBtn','Kuzey amerika');
+  samericaBtn = buttonCrt(-200,-30, dnyHrtImg, 'samericaBtn','Güney amerika');
+
+  mainForm.Run;
+}
+*/
+
+
+
+
